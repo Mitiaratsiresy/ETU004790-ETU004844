@@ -1,0 +1,78 @@
+MODÈLE LOGIQUE DE DONNÉES (NOTATION RELATIONNELLE)
+-----------------------------------------------------
+Légende :
+  PK  = Clé primaire (Primary Key)
+  #   = Clé étrangère (Foreign Key)
+  UQ  = Contrainte d'unicité (Unique)
+
+- MOTO (id [PK], immatriculation [UQ], modele)
+- LIVREUR (id [PK], nom, prenom)
+- DEPOT (id [PK], nom [UQ])
+- ZONE (id [PK], nom [UQ])
+- DISTANCE (#depot_id [PK], #zone_id [PK], km)
+- TOURNEE (id [PK], date_debut, date_fin, recette, carburant, #moto_id, #livreur_id, #depot_id, #zone_id)
+- PANNE (id [PK], date_debut, date_fin, #moto_id)
+- VERSEMENT_MINIMUM (id [PK], montant, date_application, #moto_id)
+- PARAMETRE_SALAIRE (id [PK], pct_haut, pct_bas, date_application [UQ])
+
+
+3. DESCRIPTION DÉTAILLÉE DES TABLES ET CONTRAINTES
+--------------------------------------------------
+[Table : MOTO]
+  - Clé primaire      : id
+  - Attributs         : immatriculation (VARCHAR(20), NOT NULL, UNIQUE),
+                        modele (VARCHAR(50))
+
+[Table : LIVREUR]
+  - Clé primaire      : id
+  - Attributs         : nom (VARCHAR(50), NOT NULL),
+                        prenom (VARCHAR(50))
+
+[Table : DEPOT]
+  - Clé primaire      : id
+  - Attributs         : nom (VARCHAR(50), NOT NULL, UNIQUE)
+
+[Table : ZONE]
+  - Clé primaire      : id
+  - Attributs         : nom (VARCHAR(50), NOT NULL, UNIQUE)
+
+[Table : DISTANCE]
+  - Clé primaire      : (depot_id, zone_id)
+  - Clés étrangères   : depot_id -> DEPOT(id)
+                        zone_id  -> ZONE(id)
+  - Contraintes       : km (DECIMAL(6,2), NOT NULL, CHECK (km > 0))
+                        Représente la distance en km d'un trajet ALLER.
+
+[Table : TOURNEE]
+  - Clé primaire      : id
+  - Clés étrangères   : moto_id             -> MOTO(id)
+                        livreur_id          -> LIVREUR(id)
+                        (depot_id, zone_id) -> DISTANCE(depot_id, zone_id)
+  - Attributs         : date_debut (DATETIME, NOT NULL),
+                        date_fin (DATETIME, NOT NULL),
+                        recette (DECIMAL(12,2), NOT NULL),
+                        carburant (DECIMAL(12,2), NOT NULL)
+  - Contraintes       : CHECK (date_fin > date_debut)
+                        CHECK (recette >= 0)
+                        CHECK (carburant >= 0)
+
+[Table : PANNE]
+  - Clé primaire      : id
+  - Clé étrangère     : moto_id -> MOTO(id)
+  - Attributs         : date_debut (DATE, NOT NULL),
+                        date_fin (DATE, NULL : panne en cours si NULL)
+  - Contraintes       : CHECK (date_fin IS NULL OR date_fin >= date_debut)
+
+[Table : VERSEMENT_MINIMUM]
+  - Clé primaire      : id
+  - Clé étrangère     : moto_id -> MOTO(id)
+  - Attributs         : montant (DECIMAL(12,2), NOT NULL),
+                        date_application (DATE, NOT NULL)
+  - Contraintes       : UNIQUE (moto_id, date_application)
+
+[Table : PARAMETRE_SALAIRE]
+  - Clé primaire      : id
+  - Attributs         : pct_haut (DECIMAL(5,2), NOT NULL),
+                        pct_bas (DECIMAL(5,2), NOT NULL),
+                        date_application (DATE, NOT NULL, UNIQUE)
+================================================================================
