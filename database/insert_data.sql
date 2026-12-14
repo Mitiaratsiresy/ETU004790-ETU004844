@@ -1,5 +1,3 @@
-USE cooperative;
-
 INSERT INTO moto (id, immatriculation, modele) VALUES
 (1,'1234 TAA','Honda CG125'),(2,'2345 TBA','Yamaha YBR'),(3,'3456 TCA','TVS Star'),(4,'4567 TDA','Bajaj Boxer');
 

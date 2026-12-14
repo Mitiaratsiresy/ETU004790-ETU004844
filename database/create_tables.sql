@@ -24,7 +24,6 @@ CREATE TABLE zone (
     nom VARCHAR(50) NOT NULL UNIQUE
 );
 
--- km d'un ALLER, connu a l'avance pour chaque couple (depot, zone)
 CREATE TABLE distance (
     depot_id INT NOT NULL,
     zone_id INT NOT NULL,
@@ -54,12 +53,11 @@ CREATE TABLE panne (
     id INT AUTO_INCREMENT PRIMARY KEY,
     moto_id INT NOT NULL,
     date_debut DATE NOT NULL,
-    date_fin DATE NULL,              -- NULL = toujours en panne
+    date_fin DATE NULL,              
     CHECK (date_fin IS NULL OR date_fin >= date_debut),
     FOREIGN KEY (moto_id) REFERENCES moto(id)
 );
 
--- Historiques : on AJOUTE une ligne, on ne modifie jamais les anciennes
 CREATE TABLE versement_minimum (
     id INT AUTO_INCREMENT PRIMARY KEY,
     moto_id INT NOT NULL,
@@ -71,8 +69,7 @@ CREATE TABLE versement_minimum (
 
 CREATE TABLE parametre_salaire (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    pct_haut DECIMAL(5,2) NOT NULL,  -- versement >= minimum
-    pct_bas DECIMAL(5,2) NOT NULL,   -- versement < minimum
+    pct_haut DECIMAL(5,2) NOT NULL,  
+    pct_bas DECIMAL(5,2) NOT NULL,   
     date_application DATE NOT NULL UNIQUE
 );
-
