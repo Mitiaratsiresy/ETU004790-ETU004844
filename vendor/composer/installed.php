@@ -1,9 +1,9 @@
 <?php return array(
     'root' => array(
         'name' => 'demo/flight-sqlite',
-        'pretty_version' => 'dev-main',
-        'version' => 'dev-main',
-        'reference' => 'edc74f5c7efc13cea6d48a206398cd47ff286d24',
+        'pretty_version' => '1.0.0+no-version-set',
+        'version' => '1.0.0.0',
+        'reference' => null,
         'type' => 'library',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -11,9 +11,9 @@
     ),
     'versions' => array(
         'demo/flight-sqlite' => array(
-            'pretty_version' => 'dev-main',
-            'version' => 'dev-main',
-            'reference' => 'edc74f5c7efc13cea6d48a206398cd47ff286d24',
+            'pretty_version' => '1.0.0+no-version-set',
+            'version' => '1.0.0.0',
+            'reference' => null,
             'type' => 'library',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
