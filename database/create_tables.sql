@@ -1,4 +1,3 @@
--- Cooperative de livraison a moto (MySQL 8 / MariaDB)
 DROP DATABASE IF EXISTS cooperative;
 CREATE DATABASE cooperative CHARACTER SET utf8mb4;
 USE cooperative;
