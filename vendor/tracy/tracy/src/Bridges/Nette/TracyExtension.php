@@ -1,9 +1,11 @@
-<?php declare(strict_types=1);
+<?php
 
 /**
  * This file is part of the Tracy (https://tracy.nette.org)
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
+
+declare(strict_types=1);
 
 namespace Tracy\Bridges\Nette;
 
@@ -16,29 +18,6 @@ use function is_array, is_string;
 
 /**
  * Tracy extension for Nette DI.
- *
- * @property object{
- *     email: string|list<string>|null,
- *     fromEmail: string|null,
- *     emailSnooze: string|null,
- *     logSeverity: int|string|list<string>|null,
- *     editor: string|false|null,
- *     browser: string|null,
- *     errorTemplate: string|null,
- *     strictMode: bool|int|string|list<string>|null,
- *     showBar: bool|null,
- *     maxLength: int|null,
- *     maxDepth: int|null,
- *     maxItems: int|null,
- *     keysToHide: array<mixed>|null,
- *     dumpTheme: string|null,
- *     showLocation: bool|null,
- *     scream: bool|int|string|list<string>|null,
- *     bar: list<string|Nette\DI\Definitions\Statement>,
- *     blueScreen: list<callable(?\Throwable): ?array{tab: string, panel: string}>,
- *     editorMapping: array<string, string>|null,
- *     netteMailer: bool,
- * } $config
  */
 class TracyExtension extends Nette\DI\CompilerExtension
 {
@@ -46,8 +25,8 @@ class TracyExtension extends Nette\DI\CompilerExtension
 
 
 	public function __construct(
-		private readonly bool $debugMode = false,
-		private readonly bool $cliMode = false,
+		private bool $debugMode = false,
+		private bool $cliMode = false,
 	) {
 	}
 
@@ -62,7 +41,7 @@ class TracyExtension extends Nette\DI\CompilerExtension
 			'fromEmail' => Expect::email()->dynamic(),
 			'emailSnooze' => Expect::string()->dynamic(),
 			'logSeverity' => Expect::anyOf(Expect::int(), $errorSeverityExpr, Expect::listOf($errorSeverity)),
-			'editor' => Expect::anyOf(Expect::string(), false, null)->dynamic(),
+			'editor' => Expect::type('string|null')->dynamic(),
 			'browser' => Expect::string()->dynamic(),
 			'errorTemplate' => Expect::string()->dynamic(),
 			'strictMode' => Expect::anyOf(Expect::bool(), Expect::int(), $errorSeverityExpr, Expect::listOf($errorSeverity)),
@@ -100,8 +79,6 @@ class TracyExtension extends Nette\DI\CompilerExtension
 
 	public function afterCompile(Nette\PhpGenerator\ClassType $class): void
 	{
-		$config = $this->config;
-
 		$initialize = $this->initialization ?? new Nette\PhpGenerator\Closure;
 		$initialize->addBody('if (!Tracy\Debugger::isEnabled()) { return; }');
 
@@ -111,12 +88,12 @@ class TracyExtension extends Nette\DI\CompilerExtension
 		$initialize->addBody($builder->formatPhp('$logger = ?;', [$logger]));
 		if (
 			!$logger instanceof Nette\DI\Definitions\ServiceDefinition
-			|| $logger->getEntity() !== [Tracy\Debugger::class, 'getLogger']
+			|| $logger->getFactory()->getEntity() !== [Tracy\Debugger::class, 'getLogger']
 		) {
 			$initialize->addBody('Tracy\Debugger::setLogger($logger);');
 		}
 
-		$options = (array) $config;
+		$options = (array) $this->config;
 		unset($options['bar'], $options['blueScreen'], $options['netteMailer']);
 
 		foreach (['logSeverity', 'strictMode', 'scream'] as $key) {
@@ -125,32 +102,23 @@ class TracyExtension extends Nette\DI\CompilerExtension
 			}
 		}
 
-		$special = [
-			'keysToHide' => <<<'XX'
-				$keysToHide = ?;
-				array_push(Tracy\Debugger::$keysToHide, ...$keysToHide);
-				array_push(Tracy\Debugger::getBlueScreen()->keysToHide, ...$keysToHide);
-				XX,
-			'fromEmail' => 'if ($logger instanceof Tracy\Logger) $logger->fromEmail = ?',
-			'emailSnooze' => 'if ($logger instanceof Tracy\Logger) $logger->emailSnooze = ?',
-		];
-
 		foreach ($options as $key => $value) {
-			if ($key === 'editor' && $value === false) {
-				$value = null; // 'editor: false' disables editor links
-			} elseif ($value === null) {
-				continue;
+			if ($value !== null) {
+				$tbl = [
+					'keysToHide' => 'array_push(Tracy\Debugger::getBlueScreen()->keysToHide, ... ?)',
+					'fromEmail' => 'if ($logger instanceof Tracy\Logger) $logger->fromEmail = ?',
+					'emailSnooze' => 'if ($logger instanceof Tracy\Logger) $logger->emailSnooze = ?',
+				];
+				$initialize->addBody($builder->formatPhp(
+					($tbl[$key] ?? 'Tracy\Debugger::$' . $key . ' = ?') . ';',
+					Nette\DI\Helpers::filterArguments([$value]),
+				));
 			}
-
-			$initialize->addBody($builder->formatPhp(
-				($special[$key] ?? 'Tracy\Debugger::$' . $key . ' = ?') . ';',
-				Nette\DI\Helpers::filterArguments([$value]),
-			));
 		}
 
-		if ($config->netteMailer && $builder->getByType(Nette\Mail\IMailer::class)) {
+		if ($this->config->netteMailer && $builder->getByType(Nette\Mail\IMailer::class)) {
 			$params = [];
-			$params['fromEmail'] = $config->fromEmail;
+			$params['fromEmail'] = $this->config->fromEmail;
 			if (class_exists(Nette\Http\Request::class)) {
 				$params['host'] = new Statement('$this->getByType(?, false)\?->getUrl()->getHost()', [Nette\Http\Request::class]);
 			}
@@ -161,8 +129,8 @@ class TracyExtension extends Nette\DI\CompilerExtension
 		}
 
 		if ($this->debugMode) {
-			foreach ($config->bar as $item) {
-				if (is_string($item) && str_starts_with($item, '@')) {
+			foreach ($this->config->bar as $item) {
+				if (is_string($item) && substr($item, 0, 1) === '@') {
 					$item = new Statement(['@' . $builder::THIS_CONTAINER, 'getService'], [substr($item, 1)]);
 				} elseif (is_string($item)) {
 					$item = new Statement($item);
@@ -184,7 +152,7 @@ class TracyExtension extends Nette\DI\CompilerExtension
 			}
 		}
 
-		foreach ($config->blueScreen as $item) {
+		foreach ($this->config->blueScreen as $item) {
 			$initialize->addBody($builder->formatPhp(
 				'$this->getService(?)->addPanel(?);',
 				Nette\DI\Helpers::filterArguments([$this->prefix('blueScreen'), $item]),
@@ -207,8 +175,7 @@ class TracyExtension extends Nette\DI\CompilerExtension
 	private function parseErrorSeverity(string|array $value): int
 	{
 		$value = implode('|', (array) $value);
-		$ini = @parse_ini_string('e = ' . $value); // @ may fail
-		$res = (int) ($ini['e'] ?? 0);
+		$res = (int) @parse_ini_string('e = ' . $value)['e']; // @ may fail
 		if (!$res) {
 			throw new Nette\InvalidStateException("Syntax error in expression '$value'");
 		}

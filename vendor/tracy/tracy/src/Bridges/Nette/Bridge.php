@@ -1,15 +1,19 @@
-<?php declare(strict_types=1);
+<?php
 
 /**
  * This file is part of the Tracy (https://tracy.nette.org)
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
 
+declare(strict_types=1);
+
 namespace Tracy\Bridges\Nette;
 
 use Nette;
 use Tracy;
-use Tracy\{BlueScreen, Helpers};
+use Tracy\BlueScreen;
+use Tracy\Helpers;
+use const ENT_IGNORE;
 
 
 /**
@@ -20,12 +24,11 @@ class Bridge
 	public static function initialize(): void
 	{
 		$blueScreen = Tracy\Debugger::getBlueScreen();
-		$blueScreen->addAction(self::renderMemberAccessException(...));
-		$blueScreen->addPanel(self::renderNeonError(...));
+		$blueScreen->addAction([self::class, 'renderMemberAccessException']);
+		$blueScreen->addPanel([self::class, 'renderNeonError']);
 	}
 
 
-	/** @return array{link: string, label: string}|null */
 	public static function renderMemberAccessException(?\Throwable $e): ?array
 	{
 		if (!$e instanceof Nette\MemberAccessException && !$e instanceof \LogicException) {
@@ -36,41 +39,40 @@ class Bridge
 		do {
 			$loc = array_shift($trace);
 		} while (($loc['class'] ?? null) === Nette\Utils\ObjectHelpers::class);
-		if (!isset($loc['file'], $loc['line'])) {
+		if (!isset($loc['file'])) {
 			return null;
 		}
 
 		$loc = Tracy\Debugger::mapSource($loc['file'], $loc['line']) ?? $loc;
 		if (preg_match('#Cannot (?:read|write to) an undeclared property .+::\$(\w+), did you mean \$(\w+)\?#A', $e->getMessage(), $m)) {
-			$link = Helpers::editorUri($loc['file'], $loc['line'], 'fix', '->' . $m[1], '->' . $m[2]);
-			return $link !== null ? ['link' => $link, 'label' => 'fix it'] : null;
+			return [
+				'link' => Helpers::editorUri($loc['file'], $loc['line'], 'fix', '->' . $m[1], '->' . $m[2]),
+				'label' => 'fix it',
+			];
 		} elseif (preg_match('#Call to undefined (static )?method .+::(\w+)\(\), did you mean (\w+)\(\)?#A', $e->getMessage(), $m)) {
 			$operator = $m[1] ? '::' : '->';
-			$link = Helpers::editorUri($loc['file'], $loc['line'], 'fix', $operator . $m[2] . '(', $operator . $m[3] . '(');
-			return $link !== null ? ['link' => $link, 'label' => 'fix it'] : null;
+			return [
+				'link' => Helpers::editorUri($loc['file'], $loc['line'], 'fix', $operator . $m[2] . '(', $operator . $m[3] . '('),
+				'label' => 'fix it',
+			];
 		}
 
 		return null;
 	}
 
 
-	/** @return array{tab: string, panel: string}|null */
 	public static function renderNeonError(?\Throwable $e): ?array
 	{
 		if (!$e instanceof Nette\Neon\Exception || !preg_match('#line (\d+)#', $e->getMessage(), $m)) {
 			return null;
 
-		} elseif (($trace = Helpers::findTrace($e->getTrace(), [Nette\Neon\Neon::class, 'decodeFile'])
-			?? Helpers::findTrace($e->getTrace(), [Nette\DI\Config\Adapters\NeonAdapter::class, 'load']))
-			&& isset($trace['args'])
+		} elseif ($trace = Helpers::findTrace($e->getTrace(), [Nette\Neon\Decoder::class, 'decodeFile'])
+			?? Helpers::findTrace($e->getTrace(), [Nette\DI\Config\Adapters\NeonAdapter::class, 'load'])
 		) {
 			$panel = '<p><b>File:</b> ' . Helpers::editorLink($trace['args'][0], (int) $m[1]) . '</p>'
-				. self::highlightNeon((string) file_get_contents($trace['args'][0]), (int) $m[1]);
+				. self::highlightNeon(file_get_contents($trace['args'][0]), (int) $m[1]);
 
-		} elseif (
-			($trace = Helpers::findTrace($e->getTrace(), [Nette\Neon\Neon::class, 'decode']))
-			&& isset($trace['args'])
-		) {
+		} elseif ($trace = Helpers::findTrace($e->getTrace(), [Nette\Neon\Decoder::class, 'decode'])) {
 			$panel = self::highlightNeon($trace['args'][0], (int) $m[1]);
 		}
 

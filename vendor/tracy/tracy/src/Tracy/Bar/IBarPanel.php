@@ -1,28 +1,29 @@
-<?php declare(strict_types=1);
+<?php
 
 /**
  * This file is part of the Tracy (https://tracy.nette.org)
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
 
+declare(strict_types=1);
+
 namespace Tracy;
 
 
 /**
- * Tracy Bar panel providing a tab label and optional panel content.
- * @method ?string getAgentInfo() Returns markdown summary for AI agents.
+ * Custom output for Debugger.
  */
 interface IBarPanel
 {
 	/**
-	 * Returns HTML for the tab label shown in the Bar.
-	 * @return ?string
+	 * Renders HTML code for custom tab.
+	 * @return string
 	 */
 	function getTab();
 
 	/**
-	 * Returns HTML for the panel popup content, or null to render tab-only.
-	 * @return ?string
+	 * Renders HTML code for custom panel.
+	 * @return string
 	 */
 	function getPanel();
 }

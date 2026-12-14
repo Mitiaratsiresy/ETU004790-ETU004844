@@ -1,9 +1,11 @@
-<?php declare(strict_types=1);
+<?php
 
 /**
  * This file is part of the Tracy (https://tracy.nette.org)
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
+
+declare(strict_types=1);
 
 namespace Tracy\Bridges\Nette;
 
@@ -16,13 +18,20 @@ use Tracy;
  */
 class MailSender
 {
-	public function __construct(
-		private readonly Nette\Mail\Mailer $mailer,
-		/** sender of email notifications */
-		private readonly ?string $fromEmail = null,
-		/** actual host on which notification occurred */
-		private readonly ?string $host = null,
-	) {
+	private Nette\Mail\Mailer $mailer;
+
+	/** sender of email notifications */
+	private ?string $fromEmail = null;
+
+	/** actual host on which notification occurred */
+	private ?string $host = null;
+
+
+	public function __construct(Nette\Mail\Mailer $mailer, ?string $fromEmail = null, ?string $host = null)
+	{
+		$this->mailer = $mailer;
+		$this->fromEmail = $fromEmail;
+		$this->host = $host;
 	}
 
 
@@ -33,7 +42,7 @@ class MailSender
 		$mail = new Nette\Mail\Message;
 		$mail->setHeader('X-Mailer', 'Tracy');
 		if ($this->fromEmail || Nette\Utils\Validators::isEmail("noreply@$host")) {
-			$mail->setFrom($this->fromEmail ?? "noreply@$host");
+			$mail->setFrom($this->fromEmail ?: "noreply@$host");
 		}
 
 		foreach (explode(',', $email) as $item) {
@@ -41,7 +50,7 @@ class MailSender
 		}
 
 		$mail->setSubject('PHP: An error occurred on the server ' . $host);
-		$mail->setBody(Tracy\Logger::formatMessage($message) . "\n\nsource: " . Tracy\Debugger::getBlueScreen()->getSource());
+		$mail->setBody(Tracy\Logger::formatMessage($message) . "\n\nsource: " . Tracy\Helpers::getSource());
 
 		$this->mailer->send($mail);
 	}

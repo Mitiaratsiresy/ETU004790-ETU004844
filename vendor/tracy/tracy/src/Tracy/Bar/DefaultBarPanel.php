@@ -1,56 +1,55 @@
-<?php declare(strict_types=1);
+<?php
 
 /**
  * This file is part of the Tracy (https://tracy.nette.org)
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
 
+declare(strict_types=1);
+
 namespace Tracy;
 
 
 /**
- * Built-in IBarPanel implementation backed by compiled .phtml templates.
+ * IBarPanel implementation helper.
  * @internal
  */
 #[\AllowDynamicProperties]
 class DefaultBarPanel implements IBarPanel
 {
-	public mixed $data = null;
+	public $data;
+
+	private $id;
 
 
-	public function __construct(
-		private readonly string $id,
-	) {
+	public function __construct(string $id)
+	{
+		$this->id = $id;
 	}
 
 
+	/**
+	 * Renders HTML code for custom tab.
+	 */
 	public function getTab(): string
 	{
 		return Helpers::capture(function () {
 			$data = $this->data;
-			require __DIR__ . "/dist/{$this->id}.tab.phtml";
+			require __DIR__ . "/panels/{$this->id}.tab.phtml";
 		});
 	}
 
 
+	/**
+	 * Renders HTML code for custom panel.
+	 */
 	public function getPanel(): string
 	{
 		return Helpers::capture(function () {
-			if (is_file(__DIR__ . "/dist/{$this->id}.panel.phtml")) {
+			if (is_file(__DIR__ . "/panels/{$this->id}.panel.phtml")) {
 				$data = $this->data;
-				require __DIR__ . "/dist/{$this->id}.panel.phtml";
+				require __DIR__ . "/panels/{$this->id}.panel.phtml";
 			}
 		});
-	}
-
-
-	public function getAgentInfo(): ?string
-	{
-		return is_file(__DIR__ . "/dist/{$this->id}.agent.phtml")
-			? Helpers::capture(function () {
-				$data = $this->data;
-				require __DIR__ . "/dist/{$this->id}.agent.phtml";
-			})
-			: null;
 	}
 }

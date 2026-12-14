@@ -1,16 +1,21 @@
-<?php declare(strict_types=1);
+<?php
 
 /**
  * This file is part of the Tracy (https://tracy.nette.org)
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
 
+declare(strict_types=1);
+
 namespace Tracy;
 
 use Dom;
 use Ds;
-use Tracy\Dumper\{Describer, Exposer, Renderer};
-use Uri;
+use Tracy\Dumper\Describer;
+use Tracy\Dumper\Exposer;
+use Tracy\Dumper\Renderer;
+use function array_flip, array_map, file_get_contents, fwrite, str_replace;
+use const STDOUT;
 
 
 /**
@@ -42,10 +47,9 @@ class Dumper
 
 	public const HIDDEN_VALUE = Describer::HiddenValue;
 
-	/** @var array{0?: Dumper\Value[], 1?: mixed[]} */
+	/** @var Dumper\Value[] */
 	public static array $liveSnapshot = [];
 
-	/** @var ?array<string, string> */
 	public static ?array $terminalColors = [
 		'bool' => '1;33',
 		'null' => '1;33',
@@ -62,13 +66,12 @@ class Dumper
 		'indent' => '1;30',
 	];
 
-	/** @var array<string, string> */
 	public static array $resources = [
 		'stream' => 'stream_get_meta_data',
 		'stream-context' => 'stream_context_get_options',
+		'curl' => 'curl_getinfo',
 	];
 
-	/** @var array<class-string, array{class-string, string}> */
 	public static array $objectExporters = [
 		\Closure::class => [Exposer::class, 'exposeClosure'],
 		\UnitEnum::class => [Exposer::class, 'exposeEnum'],
@@ -78,7 +81,6 @@ class Dumper
 		\__PHP_Incomplete_Class::class => [Exposer::class, 'exposePhpIncompleteClass'],
 		\Generator::class => [Exposer::class, 'exposeGenerator'],
 		\Fiber::class => [Exposer::class, 'exposeFiber'],
-		\CurlHandle::class => [Exposer::class, 'exposeCurl'],
 		\DOMNode::class => [Exposer::class, 'exposeDOMNode'],
 		\DOMNodeList::class => [Exposer::class, 'exposeDOMNodeList'],
 		\DOMNamedNodeMap::class => [Exposer::class, 'exposeDOMNodeList'],
@@ -88,36 +90,26 @@ class Dumper
 		Dom\TokenList::class => [Exposer::class, 'exposeDOMNodeList'],
 		Dom\HTMLCollection::class => [Exposer::class, 'exposeDOMNodeList'],
 		Ds\Collection::class => [Exposer::class, 'exposeDsCollection'],
-		Ds\Seq::class => [Exposer::class, 'exposeDsCollection'],
-		Ds\Set::class => [Exposer::class, 'exposeDsCollection'],
-		Ds\Heap::class => [Exposer::class, 'exposeDsCollection'],
 		Ds\Map::class => [Exposer::class, 'exposeDsMap'],
 		\WeakMap::class => [Exposer::class, 'exposeWeakMap'],
-		\WeakReference::class => [Exposer::class, 'exposeWeakReference'],
-		Uri\Rfc3986\Uri::class => [Exposer::class, 'exposeUri'],
-		Uri\WhatWg\Url::class => [Exposer::class, 'exposeUri'],
 	];
 
 	/** @var array<string, array{bool, string[]}> */
 	private static array $enumProperties = [];
 
-	private readonly Describer $describer;
-	private readonly Renderer $renderer;
+	private Describer $describer;
+	private Renderer $renderer;
 
 
 	/**
 	 * Dumps variable to the output.
-	 * @template T
-	 * @param  T  $var
-	 * @param  array<string, mixed>  $options
-	 * @return T
 	 */
 	public static function dump(mixed $var, array $options = []): mixed
 	{
 		if (Helpers::isCli()) {
 			$useColors = self::$terminalColors && Helpers::detectColors();
 			$dumper = new self($options);
-			fwrite(STDOUT, $dumper->asTerminal($var, $useColors ? self::$terminalColors ?? [] : []));
+			fwrite(STDOUT, $dumper->asTerminal($var, $useColors ? self::$terminalColors : []));
 
 		} elseif (Helpers::isHtmlMode()) {
 			$options[self::LOCATION] ??= true;
@@ -134,7 +126,6 @@ class Dumper
 
 	/**
 	 * Dumps variable to HTML.
-	 * @param  array<string, mixed>  $options
 	 */
 	public static function toHtml(mixed $var, array $options = [], mixed $key = null): string
 	{
@@ -143,33 +134,20 @@ class Dumper
 
 
 	/**
-	 * Returns variable dump as plain text.
-	 * @param  array<string, mixed>  $options
+	 * Dumps variable to plain text.
 	 */
-	public static function toText(mixed $var, array $options = [], mixed $key = null): string
+	public static function toText(mixed $var, array $options = []): string
 	{
-		return (new self($options))->asTerminal($var, [], $key);
+		return (new self($options))->asTerminal($var);
 	}
 
 
 	/**
-	 * Returns variable dump as ANSI-colored terminal output.
-	 * @param  array<string, mixed>  $options
+	 * Dumps variable to x-terminal.
 	 */
 	public static function toTerminal(mixed $var, array $options = []): string
 	{
-		return (new self($options))->asTerminal($var, self::$terminalColors ?? []);
-	}
-
-
-	/**
-	 * Hides values of sensitive query parameters in URL or query string.
-	 * @param  array<string, mixed>  $options
-	 * @internal
-	 */
-	public static function hideSensitiveQuery(string $url, array $options = []): string
-	{
-		return (new self($options))->describer->hideSensitiveQuery($url);
+		return (new self($options))->asTerminal($var, self::$terminalColors);
 	}
 
 
@@ -185,14 +163,13 @@ class Dumper
 
 		$sent = true;
 
-		$nonceAttr = Helpers::getNonce(attr: true);
-		$s = (Debugger::$showBar ? '' : file_get_contents(__DIR__ . '/../assets/reset.css'))
-			. file_get_contents(__DIR__ . '/../assets/toggle.css')
+		$nonceAttr = Helpers::getNonceAttr();
+		$s = file_get_contents(__DIR__ . '/../assets/toggle.css')
 			. file_get_contents(__DIR__ . '/assets/dumper-light.css')
 			. file_get_contents(__DIR__ . '/assets/dumper-dark.css');
 		echo "<style{$nonceAttr}>", str_replace('</', '<\/', Helpers::minifyCss($s)), "</style>\n";
 
-		if (!Debugger::isEnabled() || !Debugger::$showBar) {
+		if (!Debugger::isEnabled()) {
 			$s = '(function(){' . file_get_contents(__DIR__ . '/../assets/toggle.js') . '})();'
 				. '(function(){' . file_get_contents(__DIR__ . '/../assets/helpers.js') . '})();'
 				. '(function(){' . file_get_contents(__DIR__ . '/../Dumper/assets/dumper.js') . '})();';
@@ -201,7 +178,6 @@ class Dumper
 	}
 
 
-	/** @param array<string, mixed>  $options */
 	private function __construct(array $options = [])
 	{
 		$location = $options[self::LOCATION] ?? 0;
@@ -213,7 +189,7 @@ class Dumper
 		$describer->maxItems = (int) ($options[self::ITEMS] ?? $describer->maxItems);
 		$describer->debugInfo = (bool) ($options[self::DEBUGINFO] ?? $describer->debugInfo);
 		$describer->scrubber = $options[self::SCRUBBER] ?? $describer->scrubber;
-		$describer->keysToHide = array_flip(array_map(strtolower(...), $options[self::KEYS_TO_HIDE] ?? []));
+		$describer->keysToHide = array_flip(array_map('strtolower', $options[self::KEYS_TO_HIDE] ?? []));
 		$describer->resourceExposers = ($options['resourceExporters'] ?? []) + self::$resources;
 		$describer->objectExposers = ($options[self::OBJECT_EXPORTERS] ?? []) + self::$objectExporters;
 		$describer->enumProperties = self::$enumProperties;
@@ -263,34 +239,22 @@ class Dumper
 
 	/**
 	 * Dumps variable to x-terminal.
-	 * @param  array<string, string>  $colors
 	 */
-	private function asTerminal(mixed $var, array $colors = [], mixed $key = null): string
+	private function asTerminal(mixed $var, array $colors = []): string
 	{
-		if ($key === null) {
-			$model = $this->describer->describe($var);
-		} else {
-			$model = $this->describer->describe([$key => $var]);
-			$model->value = $model->value[0][1];
-		}
-
+		$model = $this->describer->describe($var);
 		return $this->renderer->renderAsText($model, $colors);
 	}
 
 
-	/** @param  array{0?: Dumper\Value[], 1?: mixed[]}  $snapshot */
 	public static function formatSnapshotAttribute(array &$snapshot): string
 	{
-		$res = "'" . Helpers::jsonEncode($snapshot[0] ?? []) . "'";
+		$res = "'" . Renderer::jsonEncode($snapshot[0] ?? []) . "'";
 		$snapshot = [];
 		return $res;
 	}
 
 
-	/**
-	 * @param  class-string  $class
-	 * @param  string[]  $constants
-	 */
 	public static function addEnumProperty(string $class, string $property, array $constants, bool $set = false): void
 	{
 		self::$enumProperties["$class::$property"] = [$set, $constants];

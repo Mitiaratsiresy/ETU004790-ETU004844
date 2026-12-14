@@ -1,14 +1,16 @@
-<?php declare(strict_types=1);
+<?php
 
 /**
  * This file is part of the Tracy (https://tracy.nette.org)
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
 
+declare(strict_types=1);
+
 namespace Tracy;
 
 use ErrorException;
-use function function_exists, is_bool;
+use function is_bool;
 
 
 /**
@@ -16,28 +18,22 @@ use function function_exists, is_bool;
  */
 final class DevelopmentStrategy
 {
-	private bool $assetsSent = false;
-
-
 	public function __construct(
-		private readonly Bar $bar,
-		private readonly BlueScreen $blueScreen,
-		private readonly DeferredContent $defer,
+		private Bar $bar,
+		private BlueScreen $blueScreen,
+		private DeferredContent $defer,
 	) {
 	}
 
 
 	public function initialize(): void
 	{
-		$this->bar->getPanel('Tracy:info')->cpuUsage = function_exists('getrusage')
-			? (getrusage() ?: null)
-			: null;
 	}
 
 
 	public function handleException(\Throwable $exception, bool $firstTime): void
 	{
-		if ($this->defer->isDeferred() && $this->defer->isAvailable()) {
+		if (Helpers::isAjax() && $this->defer->isAvailable()) {
 			$this->blueScreen->renderToAjax($exception, $this->defer);
 
 		} elseif ($firstTime && Helpers::isHtmlMode()) {
@@ -51,14 +47,10 @@ final class DevelopmentStrategy
 
 	private function renderExceptionCli(\Throwable $exception): void
 	{
-		$escape = fn(string $s): string => Helpers::isHtmlMode() // exception message may contain user input
-			? '<pre>' . Helpers::escapeHtml($s) . '</pre>'
-			: $s;
-
 		try {
 			$logFile = Debugger::log($exception, Debugger::EXCEPTION);
 		} catch (\Throwable $e) {
-			echo $escape("$exception\nTracy is unable to log error: {$e->getMessage()}\n");
+			echo "$exception\nTracy is unable to log error: {$e->getMessage()}\n";
 			return;
 		}
 
@@ -66,17 +58,11 @@ final class DevelopmentStrategy
 			header("X-Tracy-Error-Log: $logFile", replace: false);
 		}
 
-		if (Helpers::isAgent() && !Helpers::isCli() && !Helpers::isHtmlMode()) {
-			// non-HTML HTTP response for an agent carries the markdown report directly in the body
-			echo $this->blueScreen->renderAgent($exception) . ($logFile ? "\n(stored in $logFile)\n" : '');
-			return;
+		if (Helpers::detectColors() && @is_file($exception->getFile())) {
+			echo "\n\n" . CodeHighlighter::highlightPhpCli(file_get_contents($exception->getFile()), $exception->getLine()) . "\n";
 		}
 
-		if (Helpers::detectColors() && @is_file($exception->getFile())) { // @ the path may be too long or outside open_basedir
-			echo "\n\n" . CodeHighlighter::highlightPhpCli((string) file_get_contents($exception->getFile()), $exception->getLine()) . "\n";
-		}
-
-		echo $escape("$exception\n" . ($logFile ? "\n(stored in $logFile)\n" : ''));
+		echo "$exception\n" . ($logFile ? "\n(stored in $logFile)\n" : '');
 		if ($logFile && Debugger::$browser) {
 			exec(Debugger::$browser . ' ' . escapeshellarg(strtr($logFile, Debugger::$editorMapping)));
 		}
@@ -99,7 +85,7 @@ final class DevelopmentStrategy
 			&& !isset($_GET['_tracy_skip_error'])
 		) {
 			$e = new ErrorException($message, 0, $severity, $file, $line);
-			@$e->skippable = true; // @ dynamic properties are deprecated
+			@$e->skippable = true; // dynamic properties are deprecated since PHP 8.2
 			Debugger::exceptionHandler($e);
 			exit(255);
 		}
@@ -107,7 +93,7 @@ final class DevelopmentStrategy
 		$message = Helpers::errorTypeToString($severity) . ': ' . Helpers::improveError($message);
 		$count = &$this->bar->getPanel('Tracy:warnings')->data["$file|$line|$message"];
 
-		if (!$count++ && !Helpers::isHtmlMode() && !$this->defer->isDeferred()) {
+		if (!$count++ && !Helpers::isHtmlMode() && !Helpers::isAjax()) {
 			echo "\n$message in $file on line $line\n";
 		}
 
@@ -117,12 +103,9 @@ final class DevelopmentStrategy
 	}
 
 
-	public function dispatch(): void
+	public function sendAssets(): bool
 	{
-		if (!Helpers::isCli() && $this->defer->sendAssets()) {
-			$this->assetsSent = true;
-			exit;
-		}
+		return $this->defer->sendAssets();
 	}
 
 
@@ -134,10 +117,6 @@ final class DevelopmentStrategy
 
 	public function renderBar(): void
 	{
-		if ($this->assetsSent || Helpers::isCli()) {
-			return;
-		}
-
 		if (function_exists('ini_set')) {
 			ini_set('display_errors', '1');
 		}

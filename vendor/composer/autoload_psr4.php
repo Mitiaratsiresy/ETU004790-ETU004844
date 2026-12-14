@@ -6,7 +6,8 @@ $vendorDir = dirname(__DIR__);
 $baseDir = dirname($vendorDir);
 
 return array(
-    'flight\\' => array($vendorDir . '/flightphp/core/flight'),
+    'flight\\' => array($vendorDir . '/flightphp/runway/src'),
     'Tracy\\' => array($vendorDir . '/tracy/tracy/src'),
-    'App\\' => array($baseDir . '/app'),
+    'Nette\\' => array($vendorDir . '/nette/php-generator/src', $vendorDir . '/nette/utils/src'),
+    'Ahc\\Cli\\' => array($vendorDir . '/adhocore/cli/src'),
 );

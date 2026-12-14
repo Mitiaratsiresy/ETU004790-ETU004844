@@ -1,9 +1,11 @@
-<?php declare(strict_types=1);
+<?php
 
 /**
  * This file is part of the Tracy (https://tracy.nette.org)
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
+
+declare(strict_types=1);
 
 namespace Tracy\Dumper;
 
@@ -36,8 +38,6 @@ final class Value implements \JsonSerializable
 	public ?int $depth = null;
 	public int|string|null $id = null;
 	public object $holder;
-
-	/** @var array<int, mixed[]>|null */
 	public ?array $items = null;
 	public ?\stdClass $editor = null;
 	public ?bool $collapsed = null;
@@ -51,7 +51,6 @@ final class Value implements \JsonSerializable
 	}
 
 
-	/** @return array<string, mixed> */
 	public function jsonSerialize(): array
 	{
 		$res = [$this->type => $this->value];

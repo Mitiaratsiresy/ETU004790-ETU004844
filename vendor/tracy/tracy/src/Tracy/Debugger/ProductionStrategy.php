@@ -1,14 +1,17 @@
-<?php declare(strict_types=1);
+<?php
 
 /**
  * This file is part of the Tracy (https://tracy.nette.org)
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
 
+declare(strict_types=1);
+
 namespace Tracy;
 
 use ErrorException;
-use function function_exists, ini_get, is_resource;
+use function is_resource;
+use const STDERR;
 
 
 /**
@@ -36,7 +39,7 @@ final class ProductionStrategy
 				header('Content-Type: text/html; charset=UTF-8');
 			}
 
-			(fn($logged) => require Debugger::$errorTemplate ?? __DIR__ . '/dist/error.500.phtml')(!$e);
+			(fn($logged) => require Debugger::$errorTemplate ?: __DIR__ . '/assets/error.500.phtml')(!$e);
 
 		} elseif (Helpers::isCli() && is_resource(STDERR)) {
 			fwrite(STDERR, "ERROR: {$exception->getMessage()}\n"
@@ -66,8 +69,9 @@ final class ProductionStrategy
 	}
 
 
-	public function dispatch(): void
+	public function sendAssets(): bool
 	{
+		return false;
 	}
 
 

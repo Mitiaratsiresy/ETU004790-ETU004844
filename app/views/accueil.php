@@ -8,18 +8,33 @@
 </head>
 <body>
     <header>
-        <div class="container">
-            <div class="hello">
-                <h1>Notre site de livraison</h1>
-                <?php if(!empty($message)) { ?>
-                <h3><?=$message?></h3>
-                <?php } ?>
-            </div>
-        </div>
     </header>
 
     <main>
-        <h1>Bienvenue sur notre site</h1>
+        <div class="container">
+            <div class="hello">
+                <h3>Liste des livreurs</h3>
+                <table>
+                    <tr>
+                        <td>Id</td>
+                        <td>Nom</td>
+                        <td>Prenom</td>
+                    </tr>
+
+                    <?php foreach ($livreurs as $l) {?>
+                        <tr>
+                            <td><?= $l["id"]?></td>
+                            <td><?= $l["nom"]?></td>
+                            <td><?= $l["prenom"]?></td>
+                        </tr>
+                    <?php }?>
+
+                </table>
+            </div>
+        </div>
     </main>
+
+    <footer>
+    </footer>
 </body>
 </html>

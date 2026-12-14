@@ -1,13 +1,16 @@
-<?php declare(strict_types=1);
+<?php
 
 /**
  * This file is part of the Tracy (https://tracy.nette.org)
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
 
+declare(strict_types=1);
+
 namespace Tracy;
 
-use function count;
+use function array_slice, count;
+use const PHP_OUTPUT_HANDLER_FINAL;
 
 
 /**
@@ -17,13 +20,13 @@ final class OutputDebugger
 {
 	private const BOM = "\xEF\xBB\xBF";
 
-	/** @var list<array{string, int, string, list<array<string, mixed>>}> */
+	/** @var array of [file, line, output, stack] */
 	private array $list = [];
 
 
 	public static function enable(): void
 	{
-		$me = new self;
+		$me = new static;
 		$me->start();
 	}
 
@@ -31,16 +34,17 @@ final class OutputDebugger
 	public function start(): void
 	{
 		foreach (get_included_files() as $file) {
-			if (file_get_contents($file, length: 3) === self::BOM) {
-				$this->list[] = [$file, 1, self::BOM, []];
+			if (fread(fopen($file, 'r'), 3) === self::BOM) {
+				$this->list[] = [$file, 1, self::BOM];
 			}
 		}
 
-		ob_start($this->handler(...), 1);
+		ob_start([$this, 'handler'], 1);
 	}
 
 
-	private function handler(string $s, int $phase): string
+	/** @internal */
+	public function handler(string $s, int $phase): string
 	{
 		$trace = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS);
 		if (isset($trace[0]['file'], $trace[0]['line'])) {
