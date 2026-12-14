@@ -75,4 +75,3 @@ Légende :
   - Attributs         : pct_haut (DECIMAL(5,2), NOT NULL),
                         pct_bas (DECIMAL(5,2), NOT NULL),
                         date_application (DATE, NOT NULL, UNIQUE)
-================================================================================
