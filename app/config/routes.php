@@ -15,7 +15,6 @@ if (empty($app) === true) {
 
 $router = $app->router();
 
-// This wraps all routes in the group with the SecurityHeadersMiddleware
 $router->group('', function(Router $router) use ($app) {
 
 	// $router->get('/', function() use ($app) {
@@ -24,5 +23,6 @@ $router->group('', function(Router $router) use ($app) {
 
 	Flight::route('GET /', [ CooperativeController::class, 'getLivreurs']);
 	Flight::route('GET /form', [ CooperativeController::class, 'showForm']);
+	Flight::route('POST /tournees', [ CooperativeController::class, 'insertTournees']);
 	
 });
