@@ -1,25 +1,25 @@
 <?php
-use App\Controllers\AuthController;
-use App\Controllers\EtudiantController;
-use App\Middlewares\AuthMiddleware;
 
-// Publiques
-Flight::route('GET /login',   [AuthController::class, 'showLogin']);
-Flight::route('POST /login',  [AuthController::class, 'login']);
-Flight::route('GET /logout',  [AuthController::class, 'logout']);
+use app\controllers\CooperativeController;
+use flight\Engine;
+use flight\net\Router;
 
-// Protégées (connexion requise)
-Flight::group('', function () {
-    Flight::route('GET /',                      [EtudiantController::class, 'index']);
-    Flight::route('GET /etudiant/@id:[0-9]+',   [EtudiantController::class, 'show']);
-    Flight::route('GET /etudiant/@id:[0-9]+/modifier', [EtudiantController::class, 'etudiantAmodifier']);
-    Flight::route('POST /etudiant/@id:[0-9]+/modifier', [EtudiantController::class, 'modifier']);
-    Flight::route('GET /etudiant/@id:[0-9]+/supprimer', [EtudiantController::class, 'supprimer']);
+/** 
+ * @var Router $router 
+ * @var Engine $app
+ */
 
-    Flight::route('GET /etudiant/form', function () {
-        Flight::render('formulaire');
-    });
-    Flight::route('POST /etudiant/form', [EtudiantController::class, 'inserer']);
-}, [new AuthMiddleware()]);
+if (empty($app) === true) {
+    $app = Flight::app();
+}
 
-// Inserer
+$router = $app->router();
+
+// This wraps all routes in the group with the SecurityHeadersMiddleware
+$router->group('', function(Router $router) use ($app) {
+
+	$router->get('/', function() use ($app) {
+		$app->render('accueil', [ 'message' => 'Bienvenue sur notre site' ]);
+	});
+	
+});

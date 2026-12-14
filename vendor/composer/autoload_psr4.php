@@ -7,5 +7,6 @@ $baseDir = dirname($vendorDir);
 
 return array(
     'flight\\' => array($vendorDir . '/flightphp/core/flight'),
+    'Tracy\\' => array($vendorDir . '/tracy/tracy/src'),
     'App\\' => array($baseDir . '/app'),
 );

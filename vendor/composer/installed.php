@@ -1,9 +1,9 @@
 <?php return array(
     'root' => array(
         'name' => 'demo/flight-sqlite',
-        'pretty_version' => '1.0.0+no-version-set',
-        'version' => '1.0.0.0',
-        'reference' => null,
+        'pretty_version' => 'dev-main',
+        'version' => 'dev-main',
+        'reference' => 'dc9b1b50b72d5653accfd427c22473c75a4bbcc0',
         'type' => 'library',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -11,9 +11,9 @@
     ),
     'versions' => array(
         'demo/flight-sqlite' => array(
-            'pretty_version' => '1.0.0+no-version-set',
-            'version' => '1.0.0.0',
-            'reference' => null,
+            'pretty_version' => 'dev-main',
+            'version' => 'dev-main',
+            'reference' => 'dc9b1b50b72d5653accfd427c22473c75a4bbcc0',
             'type' => 'library',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
@@ -33,6 +33,15 @@
             'replaced' => array(
                 0 => '2.0.2',
             ),
+        ),
+        'tracy/tracy' => array(
+            'pretty_version' => 'v2.12.3',
+            'version' => '2.12.3.0',
+            'reference' => '05919f5d793bc7eb938e5a9c1480495bb2385f97',
+            'type' => 'library',
+            'install_path' => __DIR__ . '/../tracy/tracy',
+            'aliases' => array(),
+            'dev_requirement' => false,
         ),
     ),
 );
