@@ -93,3 +93,31 @@ FROM calcul c
 JOIN livreur l ON l.id = c.livreur_id
 JOIN moto m ON m.id = c.moto_id
 ORDER BY c.jour, livreur;
+
+
+SELECT m.immatriculation AS moto, COALESCE(SUM(t.recette - t.carburant), 0) AS benefice
+FROM moto m
+LEFT JOIN tournee t ON t.moto_id = m.id
+GROUP BY m.id, m.immatriculation
+ORDER BY benefice DESC;
+
+-- 3. Benefice total par jour
+SELECT DATE(date_debut) AS jour, SUM(recette - carburant) AS benefice
+FROM tournee
+GROUP BY DATE(date_debut)
+ORDER BY jour;
+
+-- 4. Tournee(s) la plus rentable de chaque jour (ex aequo inclus)
+SELECT jour, tournee_id, moto, livreur, zone, benefice
+FROM (
+    SELECT DATE(t.date_debut) AS jour, t.id AS tournee_id, m.immatriculation AS moto,
+           l.nom AS livreur, z.nom AS zone, t.recette - t.carburant AS benefice,
+           RANK() OVER (PARTITION BY DATE(t.date_debut)
+                        ORDER BY t.recette - t.carburant DESC) AS rang
+    FROM tournee t
+    JOIN moto m ON m.id = t.moto_id
+    JOIN livreur l ON l.id = t.livreur_id
+    JOIN zone z ON z.id = t.zone_id
+) x
+WHERE rang = 1
+ORDER BY jour;
