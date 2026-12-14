@@ -22,6 +22,7 @@ $router->group('', function(Router $router) use ($app) {
 	// 	$app->render('accueil', [ 'message' => 'Bienvenue sur notre site' ]);
 	// });
 
-	Flight::route('GET /', [ CooperativeController::class, 'test']);
+	Flight::route('GET /', [ CooperativeController::class, 'getLivreurs']);
+	Flight::route('GET /form', [ CooperativeController::class, 'showForm']);
 	
 });

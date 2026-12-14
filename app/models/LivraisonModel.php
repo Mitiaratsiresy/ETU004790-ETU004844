@@ -11,9 +11,24 @@ class LivraisonModel {
         $this->db=$db;
     }
 
-    public function test() {
+    public function getLivreurs() {
         $sql = $this->db->query("select * from livreur");
         return $sql->fetchAll(); 
+    }
+
+    public function getMotos() {
+        $sql = $this->db->query("select * from moto");
+        return $sql->fetchAll();
+    }
+
+    public function getDepots() {
+        $sql = $this->db->query("select * from depot");
+        return $sql->fetchAll();
+    }
+
+    public function getZones() {
+        $sql = $this->db->query("select * from zone");
+        return $sql->fetchAll();
     }
 }
 

@@ -4,7 +4,7 @@ INSERT INTO moto (id, immatriculation, modele) VALUES
 INSERT INTO livreur (id, nom, prenom) VALUES
 (1,'Rakoto','Jean'),(2,'Rabe','Paul'),(3,'Randria','Hery'),(4,'Rasoa','Mialy');
 
-INSERT INTO depot (id, nom) VALUES (1,'Andraharo'),(2,'Ankorondrano');
+INSERT INTO depot (id, nom) VALUES (1,'Andraharo'),(2,'Ankorondrano'),(3,'Andranomena'),(4,'Tsarasaotra');
 INSERT INTO zone (id, nom) VALUES (1,'Analakely'),(2,'Ivandry'),(3,'Itaosy'),(4,'Ambohipo');
 
 INSERT INTO distance (depot_id, zone_id, km) VALUES
