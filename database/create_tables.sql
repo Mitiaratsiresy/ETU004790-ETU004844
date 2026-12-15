@@ -84,8 +84,8 @@ CREATE TABLE salaires_journalier (
     taux_applique DECIMAL(5,2) NOT NULL,
     salaire DECIMAL(10,2) NOT NULL,
     calculated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (livreur_id) REFERENCES livreur(id),
-    FOREIGN KEY (moto_id) REFERENCES moto(id)
+    FOREIGN KEY (livreur_id) REFERENCES livreurs(id),
+    FOREIGN KEY (moto_id) REFERENCES motos(id)
 );
 
 CREATE OR REPLACE VIEW v_tournees_detaillees AS
