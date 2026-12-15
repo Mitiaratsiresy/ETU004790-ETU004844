@@ -14,17 +14,27 @@ GROUP BY DATE(t.date_debut), m.id, m.immatriculation, l.id, l.nom, l.prenom
 ORDER BY jour, moto;
 
 -- 2. Total du montant benefice par moto, avec benefice = recette − carburant
-SELECT m.immatriculation AS moto, COALESCE(SUM(t.recette - t.carburant),0) AS benefice
+SELECT
+    m.id,
+    m.immatriculation,
+    m.modele,
+    COALESCE(SUM(t.recette), 0) AS total_recettes,
+    COALESCE(SUM(t.carburant), 0) AS total_carburant,
+    COALESCE(SUM(t.recette - t.carburant), 0) AS benefice_net
 FROM motos m
 LEFT JOIN tournees t ON t.moto_id = m.id
-GROUP BY m.id, m.immatriculation
-ORDER BY benefice DESC;
+GROUP BY m.id, m.immatriculation, m.modele
+ORDER BY m.immatriculation ASC
 
 -- 3. Total du montant bénefice par jour
-SELECT DATE(date_debut) AS jour, SUM(recette - carburant) AS benefice
-FROM tournees
-GROUP BY DATE(date_debut)
-ORDER BY jour;
+SELECT
+    DATE(t.date_debut) AS date_jour,
+    COALESCE(SUM(t.recette), 0) AS total_recettes,
+    COALESCE(SUM(t.carburant), 0) AS total_carburant,
+    COALESCE(SUM(t.recette - t.carburant), 0) AS benefice_net
+FROM tournees t
+GROUP BY DATE(t.date_debut)
+ORDER BY date_jour DESC
 
 -- 4. Tournees les plus rentables par jour 
 SELECT jour, tournee_id, moto, livreur, zone, benefice

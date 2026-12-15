@@ -29,8 +29,8 @@
     </p>
 
     <p>
-        <label for="versement_minimum">Versement minimum journalier :</label>
-        <input type="number" step="0.01" min="0" name="versement_minimum" id="versement_minimum" required>
+        <label for="versement_minimum">Versement minimum journalier : </label>
+        <input type="number" min="0" name="versement_minimum" id="versement_minimum" required>
     </p>
 
     <button type="submit">Enregistrer</button>

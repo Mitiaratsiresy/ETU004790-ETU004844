@@ -73,3 +73,66 @@ CREATE TABLE parametres_salaires (
     pct_bas DECIMAL(5,2) NOT NULL,   -- versement < minimum
     date_application DATE NOT NULL UNIQUE
 );
+
+CREATE TABLE salaires_journalier (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    date_jour DATE NOT NULL,
+    livreur_id INT NOT NULL,
+    moto_id INT NOT NULL,
+    versement_jour DECIMAL(10,2) NOT NULL,
+    versement_minimum DECIMAL(10,2) NOT NULL,
+    taux_applique DECIMAL(5,2) NOT NULL,
+    salaire DECIMAL(10,2) NOT NULL,
+    calculated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (livreur_id) REFERENCES livreur(id),
+    FOREIGN KEY (moto_id) REFERENCES moto(id)
+);
+
+CREATE OR REPLACE VIEW v_tournees_detaillees AS
+SELECT
+    t.id,
+    t.moto_id,
+    m.immatriculation,
+    m.modele,
+    t.livreur_id,
+    l.nom AS livreur_nom,
+    l.prenom AS livreur_prenom,
+    t.depot_id,
+    d.nom AS depot_nom,
+    t.zone_id,
+    z.nom AS zone_nom,
+    t.date_debut,
+    t.date_fin,
+    DATE(t.date_debut) AS date_jour,
+    dist.km AS distance_km,
+    t.recette,
+    t.carburant,
+    (t.recette - t.carburant) AS benefice_net
+FROM tournees t
+JOIN motos m ON m.id = t.moto_id
+JOIN livreurs l ON l.id = t.livreur_id
+JOIN depots d ON d.id = t.depot_id
+JOIN zones z ON z.id = t.zone_id
+JOIN distances dist ON dist.depot_id = t.depot_id AND dist.zone_id = t.zone_id;
+
+
+CREATE OR REPLACE VIEW v_benefice_par_jour AS
+SELECT
+    DATE(t.date_debut) AS date_jour,
+    COALESCE(SUM(t.recette), 0) AS total_recettes,
+    COALESCE(SUM(t.carburant), 0) AS total_carburant,
+    COALESCE(SUM(t.recette - t.carburant), 0) AS benefice_net
+FROM tournees t
+GROUP BY DATE(t.date_debut);
+
+CREATE OR REPLACE VIEW v_benefice_par_moto AS
+SELECT
+    m.id,
+    m.immatriculation,
+    m.modele,
+    COALESCE(SUM(t.recette), 0) AS total_recettes,
+    COALESCE(SUM(t.carburant), 0) AS total_carburant,
+    COALESCE(SUM(t.recette - t.carburant), 0) AS benefice_net
+FROM motos m
+LEFT JOIN tournees t ON t.moto_id = m.id
+GROUP BY m.id, m.immatriculation, m.modele;

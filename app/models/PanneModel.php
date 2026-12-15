@@ -8,20 +8,20 @@ class PanneModel
 
     public function motos(): array
     {
-        return $this->db->query('SELECT * FROM moto ORDER BY immatriculation')->fetchAll();
+        return $this->db->query('SELECT * FROM motos ORDER BY immatriculation')->fetchAll();
     }
 
     public function insert(int $moto, string $debut, ?string $fin): void
     {
-        $st = $this->db->prepare('INSERT INTO panne (moto_id, date_debut, date_fin) VALUES (?, ?, ?)');
+        $st = $this->db->prepare('INSERT INTO pannes (moto_id, date_debut, date_fin) VALUES (?, ?, ?)');
         $st->execute([$moto, $debut, $fin]);
     }
 
     public function disponibles(string $date): array
     {
         $st = $this->db->prepare(
-            'SELECT * FROM moto m WHERE NOT EXISTS (
-                SELECT 1 FROM panne p WHERE p.moto_id = m.id
+            'SELECT * FROM motos m WHERE NOT EXISTS (
+                SELECT 1 FROM pannes p WHERE p.moto_id = m.id
                 AND ? >= p.date_debut AND (p.date_fin IS NULL OR ? <= p.date_fin))');
         $st->execute([$date, $date]);
         return $st->fetchAll();
@@ -31,14 +31,14 @@ class PanneModel
     {
         return $this->db->query(
             "WITH RECURSIVE jours AS (
-                SELECT moto_id, date_debut AS jour, COALESCE(date_fin, CURDATE()) AS fin FROM panne
+                SELECT moto_id, date_debut AS jour, COALESCE(date_fin, CURDATE()) AS fin FROM pannes
                 UNION ALL
                 SELECT moto_id, jour + INTERVAL 1 DAY, fin FROM jours WHERE jour < fin
             )
             SELECT m.immatriculation AS moto, DATE_FORMAT(j.jour,'%Y-%m') AS mois,
                    COUNT(DISTINCT j.jour) AS jours_panne,
                    LEAST(ROUND(COUNT(DISTINCT j.jour) * 100 / 25, 2), 100) AS taux_pct
-            FROM jours j JOIN moto m ON m.id = j.moto_id
+            FROM jours j JOIN motos m ON m.id = j.moto_id
             WHERE DAYOFWEEK(j.jour) <> 1
             GROUP BY m.id, m.immatriculation, DATE_FORMAT(j.jour,'%Y-%m')
             ORDER BY mois, moto")->fetchAll();
@@ -50,10 +50,10 @@ class PanneModel
             "SELECT DATE(t.date_debut) AS jour, m.immatriculation AS moto,
                     CONCAT(l.nom,' ',l.prenom) AS livreur, SUM(2 * d.km) AS km,
                     SUM(t.recette) AS recette, SUM(t.carburant) AS carburant
-             FROM tournee t
-             JOIN moto m ON m.id = t.moto_id
-             JOIN livreur l ON l.id = t.livreur_id
-             JOIN distance d ON d.depot_id = t.depot_id AND d.zone_id = t.zone_id
+             FROM tournees t
+             JOIN motos m ON m.id = t.moto_id
+             JOIN livreurs l ON l.id = t.livreur_id
+             JOIN distances d ON d.depot_id = t.depot_id AND d.zone_id = t.zone_id
              GROUP BY DATE(t.date_debut), m.id, m.immatriculation, l.id, l.nom, l.prenom
              ORDER BY jour, moto")->fetchAll();
     }
@@ -62,10 +62,10 @@ class PanneModel
     public function getMotosDisponibles(): array
     {
         $sql = "SELECT m.*
-                FROM moto m
+                FROM motos m
                 WHERE m.id NOT IN (
                     SELECT DISTINCT p.moto_id
-                    FROM panne p
+                    FROM pannes p
                     WHERE p.resolue = 0
                 )
                 ORDER BY m.id ASC";
@@ -76,7 +76,7 @@ class PanneModel
 
     public function getTauxPannes(): float
     {
-        $stmtTotal = $this->db->prepare("SELECT COUNT(*) AS total FROM moto");
+        $stmtTotal = $this->db->prepare("SELECT COUNT(*) AS total FROM motos");
         $stmtTotal->execute();
         $rowTotal = $stmtTotal->fetch();
         $totalMotos = (int) $rowTotal['total'];
@@ -85,7 +85,7 @@ class PanneModel
             return 0.0;
         }
 
-        $stmtPanne = $this->db->prepare("SELECT COUNT(DISTINCT moto_id) AS nb FROM panne WHERE resolue = 0");
+        $stmtPanne = $this->db->prepare("SELECT COUNT(DISTINCT moto_id) AS nb FROM pannes WHERE resolue = 0");
         $stmtPanne->execute();
         $rowPanne = $stmtPanne->fetch();
         $motosEnPanne = (int) $rowPanne['nb'];

@@ -12,47 +12,48 @@ class LivraisonModel {
     }
 
     public function getLivreurs() {
-        $sql = $this->db->query("select * from livreur");
+        $sql = $this->db->query("select * from livreurs");
         return $sql->fetchAll(); 
     }
 
     public function getMotos() {
-        $sql = $this->db->query("select * from moto");
+        $sql = $this->db->query("select * from motos");
         return $sql->fetchAll();
     }
 
     public function getDepots() {
-        $sql = $this->db->query("select * from depot");
+        $sql = $this->db->query("select * from depots");
         return $sql->fetchAll();
     }
 
     public function getZones() {
-        $sql = $this->db->query("select * from zone");
+        $sql = $this->db->query("select * from zones");
         return $sql->fetchAll();
     }
 
     public function insertTournees($moto_id, $livreur_id, $depot_id, $zone_id, $date_debut, $date_fin, $recette, $carburant) {
-        $sql = "insert into tournee (moto_id, livreur_id, depot_id, zone_id, date_debut, date_fin, recette, carburant) values (%d, %d, %d, %d, '%s', '%s', %d, %d)";
+        $sql = "insert into tournees (moto_id, livreur_id, depot_id, zone_id, date_debut, date_fin, recette, carburant) values (%d, %d, %d, %d, '%s', '%s', %d, %d)";
         $sql = sprintf($sql, $moto_id, $livreur_id, $depot_id, $zone_id, $date_debut, $date_fin, $recette, $carburant);
         $st = $this->db->query($sql);
     }
 
     public function updateVersementMinimum(int $moto_id, float $versement_minimum): bool {
-        $sql = "UPDATE moto SET versement_minimum = ? WHERE id = ?";
+        $sql = "INSERT INTO versements_minimums (moto_id, montant, date_application)
+                VALUES (?, ?, ?)";
         $stmt = $this->db->prepare($sql);
-        return $stmt->execute([$versement_minimum, $moto_id]);
+        return $stmt->execute([$moto_id, $versement_minimum, date('Y-m-d')]);
     }
 
     public function addParamSalaire(float $taux_normal, float $taux_reduit, string $date_application): bool {
-        $sql = "INSERT INTO param_salaire (taux_normal, taux_reduit, date_application)
+        $sql = "INSERT INTO parametres_salaires (pct_haut, pct_bas, date_application)
                 VALUES (?, ?, ?)";
         $stmt = $this->db->prepare($sql);
         return $stmt->execute([$taux_normal, $taux_reduit, $date_application]);
     }
 
     public function getParamSalairePourDate(string $date_jour): array {
-        $sql = "SELECT *
-                FROM param_salaire
+        $sql = "SELECT pct_haut AS taux_normal, pct_bas AS taux_reduit
+                FROM parametres_salaires
                 WHERE date_application <= ?
                 ORDER BY date_application DESC, id DESC
                 LIMIT 1";
@@ -73,9 +74,9 @@ class LivraisonModel {
                     l.nom AS livreur_nom,
                     m.modele,
                     m.immatriculation
-                FROM salaire_journalier sj
-                JOIN livreur l ON l.id = sj.livreur_id
-                JOIN moto m ON m.id = sj.moto_id
+                FROM salaires_journalier sj
+                JOIN livreurs l ON l.id = sj.livreur_id
+                JOIN motos m ON m.id = sj.moto_id
                 WHERE sj.date_jour = ?
                 ORDER BY l.nom ASC";
 
@@ -84,18 +85,25 @@ class LivraisonModel {
         return $stmt->fetchAll();
     }
 
-    public function calculerEtEnregistrerSalairesJour(string $date_jour): array
-    {
+    public function calculerEtEnregistrerSalairesJour(string $date_jour): array {
         $sql = "SELECT t.livreur_id, l.nom AS livreur_nom, t.moto_id, m.modele, m.immatriculation,
-                    m.versement_minimum, COALESCE(SUM(t.recette), 0) AS versement_jour
-                FROM tournee t
-                JOIN livreur l ON l.id = t.livreur_id
-                JOIN moto m ON m.id = t.moto_id
+                    COALESCE((
+                        SELECT vm.montant
+                        FROM versements_minimums vm
+                        WHERE vm.moto_id = t.moto_id
+                        AND vm.date_application <= ?
+                        ORDER BY vm.date_application DESC, vm.id DESC
+                        LIMIT 1
+                    ), 0) AS versement_minimum,
+                    COALESCE(SUM(t.recette), 0) AS versement_jour
+                FROM tournees t
+                JOIN livreurs l ON l.id = t.livreur_id
+                JOIN motos m ON m.id = t.moto_id
                 WHERE DATE(t.date_debut) = ?
-                GROUP BY t.livreur_id, l.nom, t.moto_id, m.modele, m.immatriculation, m.versement_minimum";
+                GROUP BY t.livreur_id, l.nom, t.moto_id, m.modele, m.immatriculation";
 
         $stmt = $this->db->prepare($sql);
-        $stmt->execute([$date_jour]);
+        $stmt->execute([$date_jour, $date_jour]);
         $lignes = $stmt->fetchAll();
 
         $params = $this->getParamSalairePourDate($date_jour);
@@ -141,33 +149,20 @@ class LivraisonModel {
     }
 
     public function getBeneficeParMoto(): array {
-        $sql = "SELECT
-                    m.id,
-                    m.immatriculation,
-                    m.modele,
-                    COALESCE(SUM(t.recette), 0) AS total_recettes,
-                    COALESCE(SUM(t.carburant), 0) AS total_carburant,
-                    COALESCE(SUM(t.recette - t.carburant), 0) AS benefice_net
-                FROM moto m
-                LEFT JOIN tournee t ON t.moto_id = m.id
-                GROUP BY m.id, m.immatriculation, m.modele
-                ORDER BY m.immatriculation ASC";
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute();
+        $stmt = $this->db->query(
+            "SELECT id, immatriculation, modele, total_recettes, total_carburant, benefice_net
+            FROM v_benefice_par_moto
+            ORDER BY immatriculation ASC"
+        );
         return $stmt->fetchAll();
     }
 
     public function getBeneficeParJour(): array {
-        $sql = "SELECT
-                    DATE(t.date_debut) AS date_jour,
-                    COALESCE(SUM(t.recette), 0) AS total_recettes,
-                    COALESCE(SUM(t.carburant), 0) AS total_carburant,
-                    COALESCE(SUM(t.recette - t.carburant), 0) AS benefice_net
-                FROM tournee t
-                GROUP BY DATE(t.date_debut)
-                ORDER BY date_jour DESC";
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute();
+        $stmt = $this->db->query(
+            "SELECT date_jour, total_recettes, total_carburant, benefice_net
+            FROM v_benefice_par_jour
+            ORDER BY date_jour DESC"
+        );
         return $stmt->fetchAll();
     }
 
