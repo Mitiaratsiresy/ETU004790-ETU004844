@@ -1,40 +1,42 @@
+USE cooperative;
+
 -- 1. Liste par jour des motos et du livreur correspondant (1.a km, 1.b recette, 1.c carburant)
 SELECT DATE(t.date_debut) AS jour, m.immatriculation AS moto,
        CONCAT(l.nom,' ',l.prenom) AS livreur,
        SUM(2 * d.km) AS km_effectues,
        SUM(t.recette) AS montant_recette,
        SUM(t.carburant) AS montant_carburant
-FROM tournee t
-JOIN moto m ON m.id = t.moto_id
-JOIN livreur l ON l.id = t.livreur_id
-JOIN distance d ON d.depot_id = t.depot_id AND d.zone_id = t.zone_id
+FROM tournees t
+JOIN motos m ON m.id = t.moto_id
+JOIN livreurs l ON l.id = t.livreur_id
+JOIN distances d ON d.depot_id = t.depot_id AND d.zone_id = t.zone_id
 GROUP BY DATE(t.date_debut), m.id, m.immatriculation, l.id, l.nom, l.prenom
 ORDER BY jour, moto;
 
--- 2. Total du montant bénéfice par moto, avec bénéfice = recette − carburant
+-- 2. Total du montant benefice par moto, avec benefice = recette − carburant
 SELECT m.immatriculation AS moto, COALESCE(SUM(t.recette - t.carburant),0) AS benefice
-FROM moto m
-LEFT JOIN tournee t ON t.moto_id = m.id
+FROM motos m
+LEFT JOIN tournees t ON t.moto_id = m.id
 GROUP BY m.id, m.immatriculation
 ORDER BY benefice DESC;
 
--- 3. Total du montant bénéfice par jour
+-- 3. Total du montant bénefice par jour
 SELECT DATE(date_debut) AS jour, SUM(recette - carburant) AS benefice
-FROM tournee
+FROM tournees
 GROUP BY DATE(date_debut)
 ORDER BY jour;
 
--- 4. Tournées les plus rentables par jour
+-- 4. Tournees les plus rentables par jour 
 SELECT jour, tournee_id, moto, livreur, zone, benefice
 FROM (
     SELECT DATE(t.date_debut) AS jour, t.id AS tournee_id, m.immatriculation AS moto,
            l.nom AS livreur, z.nom AS zone, t.recette - t.carburant AS benefice,
            RANK() OVER (PARTITION BY DATE(t.date_debut)
                         ORDER BY t.recette - t.carburant DESC) AS rang
-    FROM tournee t
-    JOIN moto m ON m.id = t.moto_id
-    JOIN livreur l ON l.id = t.livreur_id
-    JOIN zone z ON z.id = t.zone_id
+    FROM tournees t
+    JOIN motos m ON m.id = t.moto_id
+    JOIN livreurs l ON l.id = t.livreur_id
+    JOIN zones z ON z.id = t.zone_id
 ) x
 WHERE rang = 1
 ORDER BY jour;
