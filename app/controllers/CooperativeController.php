@@ -80,6 +80,99 @@ class CooperativeController {
         }
     }
 
+    public function showVersementMinForm(): void
+        {
+            $model = new LivraisonModel(Flight::db());
+            $motos = $model->getMotos();
+
+            Flight::render('versement_min_form', [
+                'motos'   => $motos,
+                'message' => '',
+            ]);
+        }
+
+    public function saveVersementMinimum(): void {
+        $model = new LivraisonModel(Flight::db());
+        $motos = $model->getMotos();
+
+        $motoId = isset($_POST['moto_id']) ? (int) $_POST['moto_id'] : 0;
+        $minVal = isset($_POST['versement_minimum']) ? (float) $_POST['versement_minimum'] : -1;
+
+        if ($motoId <= 0 || $minVal < 0) {
+            Flight::render('versement_min_form', [
+                'motos'   => $motos,
+                'message' => 'Veuillez choisir une moto et saisir un versement minimum valide.',
+            ]);
+            return;
+        }
+
+        $model->updateVersementMinimum($motoId, $minVal);
+        $motos = $model->getMotos();
+
+        Flight::render('versement_min_form', [
+            'motos'   => $motos,
+            'message' => 'Versement minimum enregistré.',
+        ]);
+    }
+
+    public function showParamSalaireForm(): void {
+        $dateJour = date('Y-m-d');
+        $model = new LivraisonModel(Flight::db());
+        $params = $model->getParamSalairePourDate($dateJour);
+
+        Flight::render('param_salaire_form', [
+            'params'  => $params,
+            'message' => '',
+        ]);
+    }
+
+    public function saveParamSalaire(): void {
+        $model = new LivraisonModel(Flight::db());
+
+        $tauxNormal = isset($_POST['taux_normal']) ? (float) $_POST['taux_normal'] : -1;
+        $tauxReduit = isset($_POST['taux_reduit']) ? (float) $_POST['taux_reduit'] : -1;
+        $dateAppli  = isset($_POST['date_application']) ? trim((string) $_POST['date_application']) : '';
+
+        if ($tauxNormal < 0 || $tauxReduit < 0 || $dateAppli == '') {
+            $params = $model->getParamSalairePourDate(date('Y-m-d'));
+            Flight::render('param_salaire_form', [
+                'params'  => $params,
+                'message' => 'Veuillez remplir tous les champs correctement.',
+            ]);
+            return;
+        }
+
+        $model->addParamSalaire($tauxNormal, $tauxReduit, $dateAppli);
+        $params = $model->getParamSalairePourDate($dateAppli);
+
+        Flight::render('param_salaire_form', [
+            'params'  => $params,
+            'message' => 'Nouveaux pourcentages enregistrés avec leur date d\'application.',
+        ]);
+    }
+
+    public function salairesLivreurs(): void {
+        $model = new LivraisonModel(Flight::db());
+
+        if (isset($_GET['date_jour']) && trim((string) $_GET['date_jour']) !== '') {
+            $dateJour = trim((string) $_GET['date_jour']);
+        } else {
+            $dateJour = date('Y-m-d');
+        }
+
+        if (isset($_GET['calculer']) && $_GET['calculer'] === '1') {
+            $model->calculerEtEnregistrerSalairesJour($dateJour);
+        }
+
+        $salaires = $model->getSalairesEnregistres($dateJour);
+
+        Flight::render('salaires_livreurs', [
+            'date_jour' => $dateJour,
+            'salaires'  => $salaires,
+        ]);
+    }
+
+
 
 
 }

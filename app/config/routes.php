@@ -47,3 +47,16 @@ Flight::route('GET /journal', [PanneController::class, 'journal']);
 Flight::route('GET /rentables',     [RapportController::class, 'rentables']);
 Flight::route('GET /salaire',       [RapportController::class, 'salaire']);
 Flight::route('POST /pourcentages', [RapportController::class, 'pourcentages']);
+
+// --- ROUTES VERSEMENT FORMULAIRE ---
+Flight::route('GET /versement-minimum', [CooperativeController::class, 'showVersementMinForm']);
+Flight::route('POST /versement-minimum', [CooperativeController::class, 'saveVersementMinimum']);
+Flight::route('GET /param-salaire', [CooperativeController::class, 'showParamSalaireForm']);
+Flight::route('POST /param-salaire', [CooperativeController::class, 'saveParamSalaire']);
+Flight::route('GET /salaires', [CooperativeController::class, 'salairesLivreurs']);
+
+
+// Pannes : saisie (POST), motos disponibles et taux de pannes (GET)
+Flight::route('GET /pannes', [PanneController::class, 'showPannes']);
+Flight::route('POST /pannes', [PanneController::class, 'showPannes']);
+

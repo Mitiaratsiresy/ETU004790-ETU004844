@@ -57,4 +57,86 @@ class PanneModel
              GROUP BY DATE(t.date_debut), m.id, m.immatriculation, l.id, l.nom, l.prenom
              ORDER BY jour, moto")->fetchAll();
     }
+
+
+    public function getMotosDisponibles(): array
+    {
+        $sql = "SELECT m.*
+                FROM moto m
+                WHERE m.id NOT IN (
+                    SELECT DISTINCT p.moto_id
+                    FROM panne p
+                    WHERE p.resolue = 0
+                )
+                ORDER BY m.id ASC";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    public function getTauxPannes(): float
+    {
+        $stmtTotal = $this->db->prepare("SELECT COUNT(*) AS total FROM moto");
+        $stmtTotal->execute();
+        $rowTotal = $stmtTotal->fetch();
+        $totalMotos = (int) $rowTotal['total'];
+
+        if ($totalMotos === 0) {
+            return 0.0;
+        }
+
+        $stmtPanne = $this->db->prepare("SELECT COUNT(DISTINCT moto_id) AS nb FROM panne WHERE resolue = 0");
+        $stmtPanne->execute();
+        $rowPanne = $stmtPanne->fetch();
+        $motosEnPanne = (int) $rowPanne['nb'];
+
+        return round(($motosEnPanne * 100) / $totalMotos, 2);
+    }
+
+    public function showPannes(): void
+    {
+        $model = new PanneModel(Flight::db());
+        $message = '';
+
+        if (isset($_GET['date']) && trim((string) $_GET['date']) !== '') {
+            $date = trim((string) $_GET['date']);
+        } else {
+            $date = date('Y-m-d');
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if (isset($_POST['moto_id'])) {
+                $motoId = (int) $_POST['moto_id'];
+            } else {
+                $motoId = 0;
+            }
+
+            if (isset($_POST['date_debut'])) {
+                $dateDebut = trim((string) $_POST['date_debut']);
+            } else {
+                $dateDebut = '';
+            }
+
+            if (isset($_POST['date_fin']) && trim((string) $_POST['date_fin']) !== '') {
+                $dateFin = trim((string) $_POST['date_fin']);
+            } else {
+                $dateFin = null;
+            }
+
+            if ($motoId > 0 && $dateDebut !== '') {
+                $model->insert($motoId, $dateDebut, $dateFin);
+                $message = 'Panne enregistree.';
+            } else {
+                $message = 'Veuillez choisir une moto et une date de debut.';
+            }
+        }
+
+        Flight::render('pannes', [
+            'message'           => $message,
+            'date'              => $date,
+            'motos'             => $model->motos(),
+            'motos_disponibles' => $model->disponibles($date),
+            'taux_pannes'       => $model->taux(),
+        ]);
+    }
 }
